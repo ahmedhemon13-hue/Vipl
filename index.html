@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MR.HACKER — Admin Panel</title>
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+<script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+
+<!-- Firebase compat -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+<style>
+:root{
+  --primary:#ff4d4d; --accent:#00bcd4; --bg-dark:#0e0e11; --bg-light:#1e1e24; --text:#fff;
+  --muted:rgba(255,255,255,0.6);
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',system-ui,Roboto,'Poppins',sans-serif;}
+body{background:var(--bg-dark);color:var(--text);padding:22px;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;}
+#particles-js{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;background:linear-gradient(180deg,var(--bg-dark) 0%, #121217 100%);}
+.container{width:100%;max-width:760px;position:relative;z-index:2;margin-top:28px;}
+h1{text-align:center;color:var(--primary);margin-bottom:18px;}
+.card{background:var(--bg-light);border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 6px 30px rgba(0,0,0,0.55);position:relative;}
+.card h2{color:var(--accent);margin:0 0 12px 0;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.04);}
+.form-row{display:flex;gap:10px;align-items:center;}
+.form-group{margin-bottom:12px;}
+.input, select, button{font-size:15px;padding:10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);background:rgba(0,0,0,0.25);color:var(--text);outline:none;}
+.input{width:100%;}
+.small{font-size:13px;color:var(--muted);margin-top:6px;}
+.btn{padding:10px 14px;border:none;border-radius:10px;font-weight:700;cursor:pointer;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text);}
+.logout-btn{float:right;background:#555;padding:8px 12px;border-radius:8px;color:#fff;border:none;cursor:pointer;}
+#codeList{margin-top:10px;display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto;padding-right:6px;}
+.code-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);}
+.code-text{font-weight:800;letter-spacing:2px;}
+.code-actions button{margin-left:8px;padding:6px 8px;border-radius:8px;border:none;cursor:pointer;font-weight:700;}
+.del{background:#f44336;color:#fff;}
+.del:hover{background:#c0392b;}
+.toggle{background:#4caf50;color:#fff;}
+.toggle.off{background:#ff9800;color:#fff;}
+.toggle:hover{opacity:0.9;}
+.login-modal{position:fixed;left:0;top:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;z-index:12;background:rgba(0,0,0,0.6);}
+.login-box{width:92%;max-width:360px;background:var(--bg-light);padding:22px;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.7);text-align:center;}
+.login-box h3{color:var(--primary);margin-bottom:14px;}
+.note{font-size:13px;color:var(--muted);margin-top:8px;}
+@media(max-width:720px){ .form-row{flex-direction:column;} .logout-btn{float:none;margin-bottom:10px;} }
+</style>
+</head>
+<body onload="checkLogin()">
+
+<div id="particles-js"></div>
+
+<!-- Login Modal -->
+<div id="loginModal" class="login-modal" style="display:none;">
+  <div class="login-box">
+    <h3>Admin Login</h3>
+    <div class="form-group"><input id="loginUser" class="input" placeholder="Username" /></div>
+    <div class="form-group"><input id="loginPass" class="input" type="password" placeholder="Password" /></div>
+    <div class="form-row">
+      <button id="loginBtn" class="btn btn-primary">Login</button>
+      <button id="loginCancel" class="btn btn-ghost">Cancel</button>
+    </div>
+    <div class="note">Default: <b>MR</b> / <b>HACKER</b></div>
+  </div>
+</div>
+
+<!-- Main container -->
+<div class="container" id="mainContent" style="display:none;">
+  <button id="logoutBtn" class="logout-btn">Logout</button>
+  <h1>MR.HACKER — ADMIN PANEL</h1>
+
+  <div class="card">
+    <h2>Generate 6‑Digit VIP Code</h2>
+    <div id="statusMsg" class="small"></div>
+
+    <div class="form-group">
+      <label class="small">Number of Keys (1 = single):</label>
+      <input id="numKeys" class="input" type="number" value="1" min="1" />
+    </div>
+
+    <div class="form-row">
+      <div style="flex:1;">
+        <label class="small">Days</label>
+        <input id="dDays" class="input" type="number" value="0" min="0" />
+      </div>
+      <div style="flex:1;">
+        <label class="small">Hours</label>
+        <input id="dHours" class="input" type="number" value="24" min="0" max="24" />
+      </div>
+      <div style="flex:1;">
+        <label class="small">Minutes</label>
+        <input id="dMinutes" class="input" type="number" value="0" min="0" max="60" />
+      </div>
+      <div style="flex:1;">
+        <label class="small">Seconds</label>
+        <input id="dSeconds" class="input" type="number" value="0" min="0" max="60" />
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-top:10px;">
+      <label class="small">Device Limit</label>
+      <select id="deviceLimit" class="input">
+        <option value="1">1 Device</option>
+        <option value="2">2 Devices</option>
+        <option value="3">3 Devices</option>
+        <option value="5">5 Devices</option>
+        <option value="10">10 Devices</option>
+      </select>
+    </div>
+
+    <div class="form-row" style="margin-top:10px;">
+      <button id="genBtn" class="btn btn-primary">Generate Keys</button>
+      <button id="refreshBtn" class="btn btn-ghost">Refresh List</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>VIP Codes</h2>
+    <div id="codeList" class="code-list"></div>
+  </div>
+</div>
+
+<script>
+/* Particles */
+particlesJS("particles-js", {
+  "particles": {
+    "number": {"value": 60, "density": {"enable": true, "value_area": 800}},
+    "color": {"value": ["#00ffff","#ff00ff","#f6d365","#ffffff"]},
+    "shape": {"type": "circle"},
+    "opacity": {"value": 0.5},
+    "size": {"value": 3, "random": true},
+    "line_linked": {"enable": true, "distance": 140, "color": "#0a84ff", "opacity": 0.35, "width": 1},
+    "move": {"enable": true, "speed": 1.5, "out_mode":"out"}
+  },
+  "interactivity": {"detect_on": "canvas", "events": {"onhover": {"enable": true, "mode": "grab"}, "onclick": {"enable": true, "mode": "push"}}},
+  "retina_detect": true
+});
+
+/* --- Login setup --- */
+const ADMIN_USER = "MR", ADMIN_PASS = "HACKER";
+const loginModal = document.getElementById('loginModal');
+const mainContent = document.getElementById('mainContent');
+
+document.getElementById('loginBtn').addEventListener('click', ()=>{
+  const u = document.getElementById('loginUser').value.trim();
+  const p = document.getElementById('loginPass').value.trim();
+  if(u===ADMIN_USER && p===ADMIN_PASS){
+    sessionStorage.setItem('mr_admin','1');
+    checkLogin();
+  } else { alert('Invalid credentials'); }
+});
+document.getElementById('loginCancel').addEventListener('click', ()=>{ loginModal.style.display='none'; });
+document.getElementById('logoutBtn').addEventListener('click', ()=>{ sessionStorage.removeItem('mr_admin'); checkLogin(); });
+
+function checkLogin(){
+  if(sessionStorage.getItem('mr_admin')==='1'){
+    loginModal.style.display='none';
+    mainContent.style.display='block';
+    loadCodes();
+  } else { loginModal.style.display='flex'; mainContent.style.display='none'; }
+}
+
+/* Firebase init */
+const firebaseConfig = {
+  apiKey: "AIzaSyA7sfTGPn7iiCrXbK5🤗JmJ7YU",
+  authDomain: "dark-cybe😅seapp.com",
+  databaseURL: "https🤗efault-rtdb.firebaseio.com",
+  projectId: "dark😅3",
+  storageBucket: "dark-🤗3.appspot.com",
+  messagingSenderId: "13😅735",
+  appId: "1:137🤗e98ca95b",
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+const vipRef = db.ref('vip_codes');
+
+/* Helpers */
+function rnd6(){ return Math.floor(100000 + Math.random()*900000).toString(); }
+function toMs(d,h,m,s){ return (((d*24 + h)*60 + m)*60 + s)*1000; }
+
+/* Generate keys */
+document.getElementById('genBtn').addEventListener('click', async ()=>{
+  const n = Math.max(1, parseInt(document.getElementById('numKeys').value)||1);
+  const days = parseInt(document.getElementById('dDays').value)||0;
+  const hours = parseInt(document.getElementById('dHours').value)||0;
+  const mins = parseInt(document.getElementById('dMinutes').value)||0;
+  const secs = parseInt(document.getElementById('dSeconds').value)||0;
+  const deviceLimit = parseInt(document.getElementById('deviceLimit').value)||1;
+  const ms = toMs(days,hours,mins,secs);
+  if(ms <= 0){ document.getElementById('statusMsg').textContent = '❌ Duration must be > 0'; return;}
+  document.getElementById('statusMsg').textContent = 'Generating...';
+
+  const now = Date.now();
+  const promises = [];
+  for(let i=0;i<n;i++){
+    const code = rnd6();
+    promises.push(
+      vipRef.child(code).set(true)
+      .then(()=> vipRef.child(code+'_meta').set({
+        createdAt: now,
+        expiryTimestamp: now + ms,
+        durationMs: ms,
+        deviceLimit: deviceLimit,
+        isManuallyExpired: false,
+        activeCount: 0
+      }))
+      .then(()=> code)
+      .catch(e=>'err:'+e.message)
+    );
+  }
+
+  const results = await Promise.all(promises);
+  document.getElementById('statusMsg').textContent = '✅ Generated: '+results.filter(r=>!r.toString().startsWith('err:')).join(', ');
+  loadCodes();
+});
+
+/* Load codes list */
+document.getElementById('refreshBtn').addEventListener('click', loadCodes);
+
+async function loadCodes(){
+  const list = document.getElementById('codeList');
+  list.innerHTML = 'Loading...';
+  try{
+    const snap = await vipRef.once('value');
+    list.innerHTML = '';
+    if(!snap.exists()){ list.innerHTML = '<div class="small" style="text-align:center;color:var(--muted)">No codes</div>'; return; }
+    const obj = snap.val();
+    const codes = Object.keys(obj).filter(k=>!k.endsWith('_meta')).sort((a,b)=>b-a);
+    for(const code of codes){
+      const metaSnap = await vipRef.child(code+'_meta').once('value');
+      const meta = metaSnap.exists()?metaSnap.val():null;
+      let status = 'ACTIVE';
+      let toggleClass='toggle';
+      if(meta){
+        const now = Date.now();
+        if(meta.isManuallyExpired){ status='DEACTIVATED'; toggleClass='toggle off';}
+        else if(now>meta.expiryTimestamp){ status='EXPIRED'; toggleClass='toggle off';}
+      }
+      const div=document.createElement('div');
+      div.className='code-item';
+      div.innerHTML=`
+        <div>
+          <div class="code-text">${code}</div>
+          <div class="small" style="color:var(--muted)">Expires: ${meta?new Date(meta.expiryTimestamp).toLocaleString():'No metadata'} | Status: ${status}</div>
+        </div>
+        <div class="code-actions">
+          <button class="${toggleClass}" onclick="toggleCode('${code}')">${status==='ACTIVE'?'Deactivate':'Activate'}</button>
+          <button class="del" onclick="deleteCode('${code}')"><i class="fa fa-trash"></i></button>
+        </div>
+      `;
+      list.appendChild(div);
+    }
+  }catch(e){ list.innerHTML='<div class="small" style="color:#f33">Error loading</div>'; console.error(e); }
+}
+
+/* Delete code */
+async function deleteCode(code){
+  if(!confirm('Delete code '+code+' ?')) return;
+  try{
+    await vipRef.child(code).remove();
+    await vipRef.child(code+'_meta').remove();
+    loadCodes();
+  }catch(e){ alert('Error: '+e.message); }
+}
+
+/* Toggle activate/deactivate */
+async function toggleCode(code){
+  const metaSnap=await vipRef.child(code+'_meta').once('value');
+  if(!metaSnap.exists()) return alert('No metadata');
+  const meta=metaSnap.val();
+  await vipRef.child(code+'_meta').update({isManuallyExpired:!meta.isManuallyExpired});
+  loadCodes();
+}
+
+checkLogin();
+</script>
+</body>
+</html>
